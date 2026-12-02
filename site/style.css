@@ -496,8 +496,9 @@ body.bare .vlieg-laag { border-radius: 0; }
 .bo-kids .seg-btn { display: inline-flex; align-items: center; gap: 6px; }
 .bo-kids .kb-badge { min-width: 20px; height: 20px; font-size: 12px; }
 .bo-lijst { display: flex; flex-direction: column; gap: 10px; min-height: 240px; max-height: calc(100dvh - 330px); overflow-y: auto; background: #fff; border: 1px solid var(--line); border-radius: 16px; padding: 12px; margin-bottom: 10px; }
-.bo-schrijf { display: flex; gap: 8px; }
-.bo-schrijf .btn { flex-shrink: 0; width: 52px; display: flex; align-items: center; justify-content: center; padding: 0; }
+.bo-schrijf { display: flex; gap: 8px; align-items: flex-end; }
+.bo-tekst { display: block; resize: none; padding: 11px 12px; line-height: 1.4; max-height: 150px; overflow-y: auto; overflow-wrap: anywhere; }
+.bo-schrijf .btn { flex-shrink: 0; width: 52px; height: 44px; display: flex; align-items: center; justify-content: center; padding: 0; }
 @media (max-width: 760px) {
   .tablet .bb-tekst { font-size: 20px; }
   .bk-tekst { font-size: 22px; height: 100px; }

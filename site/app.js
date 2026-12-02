@@ -2512,7 +2512,7 @@ function schermBerichten() {
     }).join('')}</div>` : ''}
     <div class="bo-lijst" id="bo-lijst">${lijst || `<p class="muted" style="margin:auto;text-align:center">Nog geen berichtjes met ${esc(kind.naam)}.<br>${esc(kind.naam)} kan je schrijven vanuit de kind-app.</p>`}</div>
     <div class="bo-schrijf">
-      <input class="inp" id="bo-tekst" data-input="berichtTekst" value="${esc(s.berichtTekst || '')}" maxlength="500" autocomplete="off" placeholder="Schrijf ${esc(kind.naam)} terug…">
+      <textarea class="inp bo-tekst" id="bo-tekst" data-input="berichtTekst" rows="1" maxlength="500" autocomplete="off" autocapitalize="sentences" placeholder="Schrijf ${esc(kind.naam)} terug…">${esc(s.berichtTekst || '')}</textarea>
       <button type="button" class="btn btn-primary" data-a="berichtStuur" ${(s.berichtTekst || '').trim() ? '' : 'disabled'} aria-label="Versturen">${icon(IC.stuur, 20, 2)}</button>
     </div>
     <p class="muted" style="margin:8px 0 0;font-size:12px">Berichtjes blijven in de app en worden na 90 dagen gewist. Alleen papa en mama zien ze.</p>`;
@@ -2527,7 +2527,16 @@ function berichtenVoorRender() {
   boTop = l.scrollTop;
   boOnder = l.scrollHeight - l.scrollTop - l.clientHeight < 40;
 }
+// Schrijfveld groeit mee met de tekst (tot ±5 regels, daarna scrollen), zodat je alles blijft zien.
+function boGroei() {
+  const el = $('#bo-tekst');
+  if (!el) return;
+  el.style.height = 'auto';
+  el.style.height = Math.min(el.scrollHeight + 2, 150) + 'px';
+}
+
 function berichtenNaRender() {
+  boGroei();
   const l = $('#bo-lijst');
   if (l && weergave !== 'kind' && s.scherm === 'berichten') {
     const kid = berichtKidNu();
@@ -2866,7 +2875,7 @@ function renderBar() {
 function focusSleutel() {
   const a = document.activeElement;
   if (!a || a === document.body) return null;
-  if (a.id && a.tagName === 'INPUT') return { sel: '#' + a.id, st: a.selectionStart, en: a.selectionEnd };
+  if (a.id && (a.tagName === 'INPUT' || a.tagName === 'TEXTAREA')) return { sel: '#' + a.id, st: a.selectionStart, en: a.selectionEnd };
   if (a.dataset && a.dataset.a) {
     const sel = ['a', 'id', 'x'].filter((k) => a.dataset[k]).map((k) => `[data-${k}="${a.dataset[k]}"]`).join('');
     return { sel };
@@ -2940,7 +2949,7 @@ document.addEventListener('keydown', (e) => {
     else if (e.key === 'Enter') acties.pinOk();
     return;
   }
-  if (e.key === 'Enter' && e.target.id === 'bo-tekst' && !e.isComposing) { acties.berichtStuur(); return; }
+  if (e.key === 'Enter' && !e.shiftKey && e.target.id === 'bo-tekst' && !e.isComposing) { e.preventDefault(); acties.berichtStuur(); return; }
   if (e.key !== 'Escape') return;
   if (kb) { kladblokDicht(); return; }
   if (s.edit) acties.editSluit();
