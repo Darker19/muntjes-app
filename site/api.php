@@ -127,7 +127,7 @@ try {
         aangemaakt INTEGER NOT NULL,
         laatst INTEGER NOT NULL DEFAULT 0
     )');
-    // Berichtjes tussen een kind (tablet) en papa en mama. Blijven in de app: geen pushmeldingen of mail.
+    // Berichtjes tussen een kind (tablet) en papa en mama. Blijven in de app (geen mail); de ouders krijgen een pushmelding.
     $db->exec('CREATE TABLE IF NOT EXISTS berichten (
         id INTEGER PRIMARY KEY,
         kid TEXT NOT NULL,
@@ -1116,6 +1116,14 @@ switch ($actie) {
         zet_instelling('berichten_versie', (string)((int)(instelling('berichten_versie') ?? 0) + 1));
         $db->exec('COMMIT');
         $transactie = false;
+        // Na het antwoord: pushmelding naar de ouders (niet naar wie het zelf stuurde).
+        $kindNaam = (string)($kids[$kid]['naam'] ?? $kid);
+        $behalve = $van === 'ouder' ? $w['id'] : null;
+        register_shutdown_function(function () use ($kid, $kindNaam, $van, $naam, $tekst, $behalve) {
+            if (function_exists('fastcgi_finish_request')) fastcgi_finish_request();
+            try { bericht_melden($kid, $kindNaam, $van, $naam, $tekst, $behalve); }
+            catch (Throwable $e) { error_log('muntjes bericht-push: ' . $e->getMessage()); }
+        });
         out(['id' => $id]);
     }
 

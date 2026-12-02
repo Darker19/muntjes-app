@@ -438,7 +438,8 @@ async function start() {
   if (rol === 'ouder') zet((st) => samenvoegen(st));
   if (rol === 'ouder' && s.scherm === 'beheer') laadBeheer();
   if (volwassene()) {
-    if (['timers', 'aanvragen'].includes(PARAMS.get('scherm'))) s = { ...s, scherm: PARAMS.get('scherm') };
+    if (['timers', 'aanvragen', 'berichten'].includes(PARAMS.get('scherm'))) s = { ...s, scherm: PARAMS.get('scherm') };
+    if (PARAMS.get('scherm') === 'berichten' && PARAMS.get('kid')) s = { ...s, berichtKid: PARAMS.get('kid') };
     laadPush();
   }
   render();
@@ -1269,7 +1270,7 @@ function weergaveBlok() {
 function pushBlok() {
   if (DEMO) {
     return `<h2 class="sec">Meldingen</h2>
-    <div class="lijst"><div class="lrij"><span class="col"><span>Melding bij een aanvraag en als een timer afloopt</span><small>Alleen in de echte app, op je eigen telefoon</small></span></div></div>`;
+    <div class="lijst"><div class="lrij"><span class="col"><span>Melding bij een aanvraag, een berichtje en als een timer afloopt</span><small>Alleen in de echte app, op je eigen telefoon</small></span></div></div>`;
   }
   const uitleg = {
     aan: 'Aan: ook als de app dicht is',
@@ -1283,7 +1284,7 @@ function pushBlok() {
   return `<h2 class="sec">Meldingen</h2>
     <div class="lijst">
       <button type="button" class="lrij" data-a="pushToggle" aria-pressed="${pushStand === 'aan'}" ${kan ? '' : 'disabled'}>
-        <span class="col"><span>${rol === 'ouder' ? 'Melding bij een aanvraag en als een timer afloopt' : 'Melding als een timer afloopt'}</span><small>${uitleg}</small></span>
+        <span class="col"><span>${rol === 'ouder' ? 'Melding bij een aanvraag, een berichtje en als een timer afloopt' : 'Melding als een timer afloopt'}</span><small>${uitleg}</small></span>
         ${kan ? `<span class="switch${pushStand === 'aan' ? ' on' : ''}"><span></span></span>` : ''}
       </button>
       ${pushStand === 'aan' ? '<button type="button" class="lrij" data-a="pushTest"><span class="grow">Testmelding sturen</span></button>' : ''}
@@ -2994,7 +2995,7 @@ if (!DEMO) {
   if ('serviceWorker' in navigator) {
     navigator.serviceWorker.register('sw.js').catch(() => {});
     navigator.serviceWorker.addEventListener('message', (e) => {
-      if (e.data && e.data.scherm && volwassene()) zet({ scherm: e.data.scherm, sheet: null });
+      if (e.data && e.data.scherm && volwassene()) zet({ scherm: e.data.scherm, sheet: null, ...(e.data.kid && e.data.scherm === 'berichten' ? { berichtKid: e.data.kid } : {}) });
     });
   }
 }

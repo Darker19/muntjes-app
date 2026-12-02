@@ -4,7 +4,7 @@
  * zonder internet wordt de laatst bewaarde versie getoond. api.php gaat nooit via de cache.
  * Toont ook de pushmeldingen ("Tijd is om") die de server stuurt.
  */
-const CACHE = "muntjes-v4";
+const CACHE = "muntjes-v5";
 const SHELL = ["./", "style.css", "app.js", "manifest.webmanifest", "icons/icon-192.png", "icons/icon-512.png", "icons/apple-touch-icon.png"];
 
 self.addEventListener("install", e => {
@@ -50,6 +50,7 @@ self.addEventListener("push", e => {
   }
   const timer = String(d.tag || "").startsWith("timer");
   const aanvraag = String(d.tag || "").startsWith("aanvraag");
+  const bericht = String(d.tag || "").startsWith("bericht");
   e.waitUntil(self.registration.showNotification(d.titel || "Muntjes", {
     body: d.tekst || "",
     tag: d.tag || "muntjes",
@@ -58,7 +59,7 @@ self.addEventListener("push", e => {
     icon: "icons/icon-192.png",
     badge: "icons/icon-192.png",
     vibrate: [300, 100, 300, 100, 600],
-    data: { scherm: timer ? "timers" : aanvraag ? "aanvragen" : "" }
+    data: { scherm: timer ? "timers" : aanvraag ? "aanvragen" : bericht ? "berichten" : "", kid: d.kid || "" }
   }));
 });
 
@@ -66,9 +67,10 @@ self.addEventListener("push", e => {
 self.addEventListener("notificationclick", e => {
   e.notification.close();
   const scherm = (e.notification.data || {}).scherm || "";
+  const kid = (e.notification.data || {}).kid || "";
   e.waitUntil(self.clients.matchAll({ type: "window", includeUncontrolled: true }).then(lijst => {
     const open = lijst.find(c => new URL(c.url).origin === location.origin);
-    if (open) { open.postMessage({ scherm }); return open.focus(); }
-    return self.clients.openWindow("./" + (scherm ? "?scherm=" + scherm : ""));
+    if (open) { open.postMessage({ scherm, kid }); return open.focus(); }
+    return self.clients.openWindow("./" + (scherm ? "?scherm=" + scherm + (kid ? "&kid=" + encodeURIComponent(kid) : "") : ""));
   }));
 });

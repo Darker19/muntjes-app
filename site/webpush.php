@@ -173,6 +173,18 @@ function aanvragen_melden(array $oud, array $nieuw, string $kid): void {
     }
 }
 
+// Nieuw berichtje: melding naar papa en mama (behalve wie het zelf stuurde). Eén melding per kind:
+// een nieuw berichtje vervangt het vorige.
+function bericht_melden(string $kid, string $kindNaam, string $van, string $naam, string $tekst, ?int $behalve): void {
+    global $db;
+    $ouders = array_map('intval', $db->query("SELECT id FROM gebruikers WHERE rol = 'ouder'")->fetchAll(PDO::FETCH_COLUMN));
+    if ($behalve !== null) $ouders = array_values(array_filter($ouders, fn($id) => $id !== $behalve));
+    if (!$ouders) return;
+    $titel = $van === 'kind' ? 'Berichtje van ' . $kindNaam : $naam . ' aan ' . $kindNaam;
+    $kort = mb_strlen($tekst) > 140 ? mb_substr($tekst, 0, 140) . '…' : $tekst;
+    push_naar($ouders, ['titel' => $titel, 'tekst' => $kort, 'tag' => 'bericht-' . $kid, 'kid' => $kid]);
+}
+
 // Aanvragen die niet meer openstaan (goedgekeurd, afgewezen of ingetrokken): de melding daarvan
 // op de telefoons van de ouders weghalen. Wie zelf beslist, ruimt het op zijn eigen telefoon al op in de app.
 function aanvragen_opruimen(array $oud, array $nieuw, ?int $behalve): void {
