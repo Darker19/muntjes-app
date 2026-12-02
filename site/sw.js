@@ -4,8 +4,8 @@
  * zonder internet wordt de laatst bewaarde versie getoond. api.php gaat nooit via de cache.
  * Toont ook de pushmeldingen ("Tijd is om") die de server stuurt.
  */
-const CACHE = "muntjes-v5";
-const SHELL = ["./", "style.css", "app.js", "manifest.webmanifest", "icons/icon-192.png", "icons/icon-512.png", "icons/apple-touch-icon.png"];
+const CACHE = "muntjes-v6";
+const SHELL = ["./", "style.css", "app.js", "manifest.webmanifest", "icons/icon-192.png", "icons/icon-512.png", "icons/apple-touch-icon.png", "icons/badge-96.png"];
 
 self.addEventListener("install", e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));
@@ -57,7 +57,7 @@ self.addEventListener("push", e => {
     renotify: true,
     requireInteraction: timer,
     icon: "icons/icon-192.png",
-    badge: "icons/icon-192.png",
+    badge: "icons/badge-96.png",   // Android: alleen wit + doorzichtig, anders een wit vlak
     vibrate: [300, 100, 300, 100, 600],
     data: { scherm: timer ? "timers" : aanvraag ? "aanvragen" : bericht ? "berichten" : "", kid: d.kid || "" }
   }));
