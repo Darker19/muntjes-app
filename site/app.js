@@ -612,7 +612,11 @@ function voltooi(st, kid, taakId) {
 
 const ster = (size = 24, vol = true) => `<svg width="${size}" height="${size}" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.8l2.7 5.6 6.1.8-4.5 4.3 1.1 6.1L12 16.7l-5.4 2.9 1.1-6.1-4.5-4.3 6.1-.8z" fill="${vol ? '#FBBF24' : 'none'}" stroke="${vol ? '#B45309' : '#AEB6C1'}" stroke-width="1.5" stroke-linejoin="round"/></svg>`;
 
-const laatsteMelding = (kid, k) => nieuwsteEerst(s.tx).find((t) => t.kid === kid && t.type === 'klus' && t.ref === k.id && t.bron === 'kind' && !t.gezien);
+// Laatste melding van het kind voor dit klusje: een open melding altijd, een afgehandelde
+// (goedgekeurd/afgewezen) alleen in de huidige periode (dag of week). Daarna is de kaart weer neutraal,
+// zodat "Goedgekeurd" niet blijft staan tot het kind erop tikt.
+const laatsteMelding = (kid, k) => nieuwsteEerst(s.tx).find((t) => t.kid === kid && t.type === 'klus' && t.ref === k.id && t.bron === 'kind' && !t.gezien
+  && (t.status === 'aangevraagd' || t.ts >= periodeStart(k.per)));
 
 // Geluidjes op de tablet van het kind, gemaakt met Web Audio (geen geluidsbestanden).
 let audio = null;
@@ -1193,11 +1197,12 @@ const acties = {
     const k = klusVan(d.id, kid);
     if (!k) return;
     const t = laatsteMelding(kid, k);
-    if (t) {
-      // Oranje: melding intrekken. Groen of grijs: gezien, kaart weer neutraal.
-      zet((st) => ({ tx: t.status === 'aangevraagd' ? st.tx.filter((x) => x.id !== t.id) : st.tx.map((x) => (x.id === t.id ? { ...x, gezien: true } : x)) }));
+    if (t && t.status === 'aangevraagd') {
+      // Oranje: melding intrekken.
+      zet((st) => ({ tx: st.tx.filter((x) => x.id !== t.id) }));
       return;
     }
+    // Groen of grijs (al goedgekeurd of afgewezen): meteen opnieuw melden, als dat nog mag.
     if (gebruikt(kid, 'klus', k) >= k.keer || stats(kid).week + openMeldingen(kid) + k.waarde > s.maxWeek) return;
     geluid('tik');
     voegToe({ kid, type: 'klus', ref: k.id, label: k.naam, amount: k.waarde, status: 'aangevraagd', bron: 'kind' });
@@ -2173,14 +2178,19 @@ function renderKind() {
       <div class="mgrid">${klusjesVan(kind.id).map((k) => {
         const t = laatsteMelding(kind.id, k);
         const status = t ? t.status : 'vrij';
-        const klaar = status === 'vrij' && gebruikt(kind.id, 'klus', k) >= k.keer;
-        const vol = status === 'vrij' && !klaar && k.waarde > ruimte;
-        const chip = status !== 'vrij'
-          ? `<span class="chip c-${status}">${icon(CHIP_ICOON[status], 14, 3)}${STATUS_MELD[status]}</span>`
+        const klaar = status !== 'aangevraagd' && gebruikt(kind.id, 'klus', k) >= k.keer;
+        const vol = status !== 'aangevraagd' && !klaar && k.waarde > ruimte;
+        const gedaan = k.per === 'dag' ? 'Vandaag gedaan' : 'Deze week gedaan';
+        // Goedgekeurd en niet nog een keer te doen: groen "Vandaag gedaan", zodat duidelijk is dat het af is.
+        const chip = status === 'aangevraagd'
+          ? `<span class="chip c-aangevraagd">${icon(CHIP_ICOON.aangevraagd, 14, 3)}${STATUS_MELD.aangevraagd}</span>`
           : klaar
-            ? `<span class="chip c-vol">${k.per === 'dag' ? 'Vandaag gedaan' : 'Deze week gedaan'}</span>`
-            : `<span class="chip ${vol ? 'c-vol' : 'c-vrij'}">${vol ? 'Weeklimiet bereikt' : '+' + k.waarde + ' ' + v.woord(k.waarde)}</span>`;
-        return `<button type="button" class="mcard s-${status}${vol || klaar ? ' dim' : ''}" data-a="meld" data-id="${k.id}">
+            ? (status === 'goed' ? `<span class="chip c-goed">${icon(CHIP_ICOON.goed, 14, 3)}${gedaan}</span>` : `<span class="chip c-vol">${gedaan}</span>`)
+            : status !== 'vrij' && !vol
+              ? `<span class="chip c-${status}">${icon(CHIP_ICOON[status], 14, 3)}${STATUS_MELD[status]}</span>`
+              : `<span class="chip ${vol ? 'c-vol' : 'c-vrij'}">${vol ? 'Weeklimiet bereikt' : '+' + k.waarde + ' ' + v.woord(k.waarde)}</span>`;
+        const dim = vol || (klaar && status !== 'goed');
+        return `<button type="button" class="mcard s-${vol ? 'vrij' : status}${dim ? ' dim' : ''}" data-a="meld" data-id="${k.id}">
           <span class="ricon">${plaatje(k.icon, thema, 30, 1.5)}</span>
           <span class="mnaam">${esc(k.naam)}</span>
           ${chip}
