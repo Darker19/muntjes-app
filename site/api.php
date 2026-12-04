@@ -202,7 +202,11 @@ function wie(): ?array {
         $a = $st->fetch();
         if ($a) {
             if ((int)$a['laatst'] < time() - 60) {
-                $db->prepare('UPDATE apparaten SET laatst = ? WHERE id = ?')->execute([time(), $a['id']]);
+                // Alleen bijhouden wanneer de tablet er was: zit de database even op slot, dan later
+                // opnieuw in plaats van een fout (2 dec: zes keer "database is locked" hier).
+                try {
+                    $db->prepare('UPDATE apparaten SET laatst = ? WHERE id = ?')->execute([time(), $a['id']]);
+                } catch (PDOException $e) { /* volgende keer */ }
             }
             return ['rol' => 'kind', 'kid' => (string)$a['kid']];
         }

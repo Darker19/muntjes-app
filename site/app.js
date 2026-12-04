@@ -314,6 +314,12 @@ function leesToken() {
 }
 function zetToken(t) {
   try { if (t) localStorage.setItem(TOKEN_SLEUTEL, t); else localStorage.removeItem(TOKEN_SLEUTEL); } catch (e) { /* negeren */ }
+  if (t) bewaarVast();
+}
+// Vraag de browser de opgeslagen gegevens (zoals de tabletsleutel) niet op te ruimen als er weinig
+// ruimte is; anders moet het kind ineens opnieuw inloggen (4 dec, tablet van Sammy).
+function bewaarVast() {
+  try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {}); } catch (e) { /* negeren */ }
 }
 
 async function api(actie, body, query = '') {
@@ -409,15 +415,21 @@ function afgemeld() {
 }
 
 async function start() {
+  if (leesToken()) bewaarVast();
   const r = await api('status');
-  if (r.status === 0) {
+  if (r.status !== 200) {
+    // Geen internet of een serverfout: de tabletsleutel NIET weggooien (dan moest het kind opnieuw
+    // inloggen), maar melden en het zo vanzelf opnieuw proberen.
     geladen = true;
-    s = { ...s, login: { stap: 'kies', pin: '', fout: 'Geen verbinding met de server. Controleer het internet.' } };
+    const fout = r.status === 0 ? 'Geen verbinding met de server. Controleer het internet.'
+      : 'De server heeft even een probleem. We proberen het zo opnieuw.';
+    s = { ...s, login: { stap: 'kies', pin: '', fout } };
     render();
+    if (leesToken()) setTimeout(() => { if (!rol) start(); }, 15000);
     return;
   }
   if (!['ouder', 'familie', 'kind'].includes(r.data.rol)) {
-    if (leesToken()) zetToken('');   // tablet was ontkoppeld
+    if (leesToken()) zetToken('');   // de server kent de tablet niet meer: hij was ontkoppeld
     afgemeld();
     return;
   }
