@@ -4,7 +4,7 @@
  * zonder internet wordt de laatst bewaarde versie getoond. api.php gaat nooit via de cache.
  * Toont ook de pushmeldingen ("Tijd is om") die de server stuurt.
  */
-const CACHE = "muntjes-v6";
+const CACHE = "muntjes-v7";
 const SHELL = ["./", "style.css", "app.js", "manifest.webmanifest", "icons/icon-192.png", "icons/icon-512.png", "icons/apple-touch-icon.png", "icons/badge-96.png"];
 
 self.addEventListener("install", e => {
