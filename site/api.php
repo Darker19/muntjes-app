@@ -563,6 +563,11 @@ function kaarten_fout(array $data): ?string {
         if (!is_array($k) || !$id($k['id'] ?? null)) return 'Een kind heeft een ongeldige code.';
         if (!$naam($k['naam'] ?? null)) return 'De naam van een kind mag geen < > & of " bevatten.';
         if (!$kleur($k['kleur'] ?? null) || !$kleur($k['zacht'] ?? null)) return 'Een kind heeft een ongeldige kleur.';
+        if (isset($k['verjaardag'])) {   // afteller op de tablet: 'JJJJ-MM-DD', niet in de toekomst
+            $v = $k['verjaardag'];
+            if (!is_string($v) || !preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', $v, $m) || !checkdate((int)$m[2], (int)$m[3], (int)$m[1])
+                || (int)$m[1] < 1900 || $v > date('Y-m-d', time() + 86400)) return 'Een kind heeft een ongeldige verjaardag.';
+        }
     }
     foreach (['klusjes' => 'klusje', 'taken' => 'taak', 'beloningen' => 'beloning'] as $lijst => $wat) {
         foreach (is_array($data[$lijst] ?? null) ? $data[$lijst] : [] as $x) {

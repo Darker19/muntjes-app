@@ -135,6 +135,26 @@ function dagStart() {
   const d = new Date();
   return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
 }
+// Verjaardag van een kind als 'JJJJ-MM-DD' (ingesteld door papa of mama). Geeft het aantal dagen tot de
+// volgende verjaardag (0 = vandaag) en hoe oud het kind dan wordt. 29 februari valt in een gewoon jaar op 28 februari.
+const twee = (n) => String(n).padStart(2, '0');
+const datumISO = (d) => d.getFullYear() + '-' + twee(d.getMonth() + 1) + '-' + twee(d.getDate());
+function geldigeVerjaardag(v) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(v || '');
+  if (!m) return false;
+  const d = new Date(+m[1], +m[2] - 1, +m[3]);
+  return d.getMonth() === +m[2] - 1 && d.getDate() === +m[3] && +m[1] >= 1900 && d.getTime() <= dagStart();
+}
+function verjaardagInfo(v, nu = new Date()) {
+  if (!geldigeVerjaardag(v)) return null;
+  const [jaar, maand, dag] = v.split('-').map(Number);
+  const vandaag = new Date(nu.getFullYear(), nu.getMonth(), nu.getDate());
+  const schrikkel = (j) => (j % 4 === 0 && j % 100 !== 0) || j % 400 === 0;
+  const op = (j) => new Date(j, maand - 1, maand === 2 && dag === 29 && !schrikkel(j) ? 28 : dag);
+  let j = vandaag.getFullYear();
+  if (op(j) < vandaag) j++;
+  return { dagen: Math.round((op(j) - vandaag) / DAG), leeftijd: j - jaar };
+}
 const periodeStart = (per) => (per === 'dag' ? dagStart() : weekStart());
 const perTekst = (x) => x.keer + '× per ' + x.per;
 const periodeNu = (per) => (per === 'dag' ? 'vandaag' : 'deze week');
@@ -160,10 +180,11 @@ function tijdLabel(ts) {
 function beginState() {
   const nu = Date.now();
   const t = (id, kid, type, ref, label, amount, status, bron, geleden, msg) => ({ id, kid, type, ref, label, amount, status, bron, ts: nu - geleden, msg: msg || '' });
+  const jarigOver = (dagen, wordt) => { const d = new Date(nu + dagen * DAG); d.setFullYear(d.getFullYear() - wordt); return datumISO(d); };
   return {
     v: 2,
     kids: [
-      { id: 'noor', naam: 'Noor', kleur: '#7A4FD0', zacht: '#F1ECFB', thema: 'eenhoorn', vast: ['t2'], kladblok: true, berichten: true },
+      { id: 'noor', naam: 'Noor', kleur: '#7A4FD0', zacht: '#F1ECFB', thema: 'eenhoorn', vast: ['t2'], kladblok: true, berichten: true, verjaardag: jarigOver(23, 7) },
       { id: 'daan', naam: 'Daan', kleur: '#0F7C74', zacht: '#E4F3F1', thema: 'dino', groot: true }
     ],
     klusjes: [
@@ -908,14 +929,14 @@ const acties = {
 
   // Beheer: kinderen, klusjes en beloningen
   bewerk(d) {
-    if (d.x === 'kid') { const k = kidVan(d.id); zet({ edit: { soort: 'kid', id: k.id, naam: k.naam, kleur: k.kleur, thema: k.thema || 'geen', groot: !!k.groot, stil: !!k.stil, kladblok: !!k.kladblok, berichten: !!k.berichten, vast: vastVan(k.id), zeker: false } }); }
+    if (d.x === 'kid') { const k = kidVan(d.id); zet({ edit: { soort: 'kid', id: k.id, naam: k.naam, kleur: k.kleur, thema: k.thema || 'geen', groot: !!k.groot, stil: !!k.stil, kladblok: !!k.kladblok, berichten: !!k.berichten, verjaardag: k.verjaardag || '', vast: vastVan(k.id), zeker: false } }); }
     else if (d.x === 'klus') { const k = klusVan(d.id); zet({ edit: { soort: 'klus', id: k.id, naam: k.naam, icon: k.icon, waarde: k.waarde, keer: k.keer, per: k.per, perKind: editPerKind(k, 'klus'), zeker: false } }); }
     else if (d.x === 'taak') { const t = taakVan(d.id); zet({ edit: { soort: 'taak', id: t.id, naam: t.naam, icon: t.icon, doel: t.doel, beloning: t.beloning, perKind: editPerKind(t, 'taak'), zeker: false } }); }
     else { const b = belVan(d.id); zet({ edit: { soort: 'bel', id: b.id, naam: b.naam, icon: b.icon, kosten: b.kosten, duur: b.duur || 0, keer: b.keer, per: b.per, spel: b.spel || '', zeker: false } }); }
   },
   nieuw(d) {
     const vrij = KLEUREN.find(([c]) => !s.kids.some((k) => k.kleur === c)) || KLEUREN[0];
-    const basis = d.x === 'kid' ? { naam: '', kleur: vrij[0], thema: 'geen', groot: false, stil: false, kladblok: false, berichten: false, vast: [] } : d.x === 'klus' ? { naam: '', icon: 'star', waarde: 1, keer: 1, per: 'dag', perKind: editPerKind({}, 'klus') } : d.x === 'taak' ? { naam: '', icon: 'star', doel: 5, beloning: 1, perKind: editPerKind({}, 'taak') } : { naam: '', icon: 'star', kosten: 1, duur: 0, keer: 1, per: 'week', spel: '' };
+    const basis = d.x === 'kid' ? { naam: '', kleur: vrij[0], thema: 'geen', groot: false, stil: false, kladblok: false, berichten: false, verjaardag: '', vast: [] } : d.x === 'klus' ? { naam: '', icon: 'star', waarde: 1, keer: 1, per: 'dag', perKind: editPerKind({}, 'klus') } : d.x === 'taak' ? { naam: '', icon: 'star', doel: 5, beloning: 1, perKind: editPerKind({}, 'taak') } : { naam: '', icon: 'star', kosten: 1, duur: 0, keer: 1, per: 'week', spel: '' };
     zet({ edit: { soort: d.x, id: null, ...basis, zeker: false } });
   },
   editVeld(d) {
@@ -954,10 +975,11 @@ const acties = {
     const nieuwId = (p) => p + Date.now().toString(36);
     if (e.soort === 'kid') {
       const [kleur, zacht] = KLEUREN.find(([c]) => c === e.kleur) || KLEUREN[0];
-      if (e.id) zet((st) => ({ kids: st.kids.map((k) => (k.id === e.id ? { ...k, naam, kleur, zacht, thema: e.thema, groot: e.groot, stil: e.stil, kladblok: e.kladblok, berichten: e.berichten, vast: e.vast } : k)), edit: null }));
+      const verjaardag = geldigeVerjaardag(e.verjaardag) ? e.verjaardag : undefined;   // leeg = geen afteller
+      if (e.id) zet((st) => ({ kids: st.kids.map((k) => (k.id === e.id ? { ...k, naam, kleur, zacht, thema: e.thema, groot: e.groot, stil: e.stil, kladblok: e.kladblok, berichten: e.berichten, verjaardag, vast: e.vast } : k)), edit: null }));
       else {
         const id = nieuwId('kid');
-        zet((st) => ({ kids: [...st.kids, { id, naam, kleur, zacht, thema: e.thema, groot: e.groot, stil: e.stil, kladblok: e.kladblok, berichten: e.berichten, vast: e.vast }], kindMelden: { ...st.kindMelden, [id]: true }, edit: null }));
+        zet((st) => ({ kids: [...st.kids, { id, naam, kleur, zacht, thema: e.thema, groot: e.groot, stil: e.stil, kladblok: e.kladblok, berichten: e.berichten, verjaardag, vast: e.vast }], kindMelden: { ...st.kindMelden, [id]: true }, edit: null }));
       }
     } else if (e.soort === 'klus') {
       const item = { naam, icon: e.icon, waarde: e.waarde, keer: e.keer, per: e.per, perKind: perKindOpslaan(e) };
@@ -1575,6 +1597,9 @@ function sheetBewerk() {
       <div class="themas">${THEMAS.map(([id, label]) => `<button type="button" class="thema-knop${e.thema === id ? ' on' : ''}" aria-pressed="${e.thema === id}" data-a="editVeld" data-x="thema" data-id="${id}">
         ${MASCOTTE[id] ? MASCOTTE[id](48) : `<span class="thema-leeg">${coin(32)}</span>`}<span>${label}</span>
       </button>`).join('')}</div>
+      <label class="lbl" for="ed-verjaardag">Verjaardag</label>
+      <input class="inp" id="ed-verjaardag" type="date" data-input="edit.verjaardag" value="${esc(e.verjaardag || '')}" min="2000-01-01" max="${datumISO(new Date())}">
+      <p class="info" style="margin:4px 0 8px">Op de tablet telt ${esc(e.naam) || 'het kind'} de dagen af tot de verjaardag. Leeg laten = geen afteller.</p>
       <button type="button" class="lrij" data-a="editVeld" data-x="groot" aria-pressed="${!!e.groot}">
         <span class="col"><span>Grote plaatjes</span><small>Voor kinderen die nog niet lezen: grote symbolen op de kaarten</small></span>
         <span class="switch${e.groot ? ' on' : ''}"><span></span></span>
@@ -2236,6 +2261,7 @@ function renderKind() {
             ? `<span class="res">${st.saldo} ${v.woord(st.saldo)}, waarvan ${st.gereserveerd} gereserveerd</span>`
             : '<span class="vrij">Allemaal vrij te besteden</span>'}
         </div>
+        ${jarigKaart(kind)}
         <div class="log">
           <h2>${v.vandaan}</h2>
           <div class="log-list" data-scroll="log">${log}</div>
@@ -2256,6 +2282,18 @@ function renderKind() {
       </div>
     </div>
     ${s.toast && weergave === 'kind' ? `<div class="toast kind-toast" role="status"><span>${esc(s.toast)}</span></div>` : ''}`;
+}
+
+// ---------- afteller naar de verjaardag (kind-app) ----------
+function jarigKaart(kind) {
+  const j = verjaardagInfo(kind.verjaardag);
+  if (!j) return '';
+  const wordt = j.leeftijd > 0 ? j.leeftijd : 0;
+  if (j.dagen === 0) return `<div class="jarig vandaag" role="status"><span class="jarig-taart" aria-hidden="true">🎉</span>
+    <span class="col"><b>Hoera, je bent jarig!</b>${wordt ? `<small>Je bent vandaag ${wordt} geworden!</small>` : ''}</span></div>`;
+  return `<div class="jarig" role="status"><span class="jarig-taart" aria-hidden="true">🎂</span>
+    ${j.dagen === 1 ? '<span class="col"><b>Morgen ben je jarig!</b>' : `<span class="jarig-num">${j.dagen}</span><span class="col"><b>dagen tot je jarig bent</b>`}
+    ${wordt ? `<small>Dan word je ${wordt}!</small>` : ''}</span></div>`;
 }
 
 // ---------- kladblok: vrij typen om te oefenen met het toetsenbord van de tablet ----------
@@ -2941,6 +2979,10 @@ document.addEventListener('input', (e) => {
     render();
     return;
   }
+  if (veld === 'edit.verjaardag') {   // niet opnieuw tekenen: dat sluit de datumkiezer
+    s = { ...s, edit: { ...s.edit, verjaardag: e.target.value, zeker: false } };
+    return;
+  }
   s = { ...s, [veld]: e.target.value, ovZeker: veld === 'ovReden' ? false : s.ovZeker };
   bewaar();
   if (veld === 'ovReden' || veld === 'berichtTekst') render();
@@ -2982,6 +3024,10 @@ document.addEventListener('focusin', (e) => {
   if (e.target.id !== 'bo-tekst') return;
   setTimeout(() => { const l = $('#bo-lijst'); if (l) l.scrollTop = l.scrollHeight; }, 350);
 });
+
+// Na middernacht opnieuw tekenen, zodat de afteller naar de verjaardag een dag verder springt.
+let tekenDag = new Date().toDateString();
+setInterval(() => { const d = new Date().toDateString(); if (d !== tekenDag) { tekenDag = d; render(); } }, 60000);
 
 // Elke seconde: lopende timers bijwerken en piepen (alleen bij de ouder) als de tijd om is.
 const gepiept = new Set();
