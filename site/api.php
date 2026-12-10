@@ -80,6 +80,9 @@ try {
     $db = new PDO('sqlite:' . DB_FILE);
     $db->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
     $db->setAttribute(PDO::ATTR_DEFAULT_FETCH_MODE, PDO::FETCH_ASSOC);
+    // Wacht tot 5 s als een ander verzoek aan het schrijven is. Let op: SQLite wacht NIET als deze
+    // verbinding nog een open leesopdracht heeft (fetch() van één rij laat die open) en dan wil schrijven;
+    // dan meteen "database is locked". Daarom na zo'n fetch eerst $st->closeCursor() vóór een schrijfactie.
     $db->exec('PRAGMA busy_timeout = 5000');
     $db->exec('CREATE TABLE IF NOT EXISTS staat (
         id INTEGER PRIMARY KEY CHECK (id = 1),
@@ -200,10 +203,11 @@ function wie(): ?array {
         $st = $db->prepare('SELECT id, kid, laatst FROM apparaten WHERE token_hash = ?');
         $st->execute([hash('sha256', $token)]);
         $a = $st->fetch();
+        $st->closeCursor();   // anders wacht de UPDATE hieronder niet op een ander verzoek (zie busy_timeout)
         if ($a) {
             if ((int)$a['laatst'] < time() - 60) {
-                // Alleen bijhouden wanneer de tablet er was: zit de database even op slot, dan later
-                // opnieuw in plaats van een fout (2 dec: zes keer "database is locked" hier).
+                // Alleen bijhouden wanneer de tablet er was: lukt het toch niet, dan de volgende keer
+                // in plaats van een fout (2 dec: zes keer "database is locked" hier).
                 try {
                     $db->prepare('UPDATE apparaten SET laatst = ? WHERE id = ?')->execute([time(), $a['id']]);
                 } catch (PDOException $e) { /* volgende keer */ }
@@ -284,6 +288,7 @@ function slot_fout(): void {
     $st = $db->prepare('SELECT aantal, tot FROM fouten WHERE ip = ?');
     $st->execute([$ip]);
     $f = $st->fetch() ?: ['aantal' => 0, 'tot' => 0];
+    $st->closeCursor();
     $aantal = (int)$f['tot'] > 0 ? 1 : (int)$f['aantal'] + 1;   // na een verlopen slot opnieuw tellen
     $tot = $aantal >= MAX_FOUTEN ? time() + LOCK_SECONDS : 0;
     $db->prepare('INSERT INTO fouten (ip, aantal, tot) VALUES (?, ?, ?)
@@ -303,6 +308,7 @@ function wijzig_limiet(int $gebruiker): void {
     $st = $db->prepare('SELECT aantal, tot FROM fouten WHERE ip = ?');
     $st->execute([$sleutel]);
     $f = $st->fetch() ?: ['aantal' => 0, 'tot' => 0];
+    $st->closeCursor();
     $nu = time();
     if ((int)$f['tot'] <= $nu) $f = ['aantal' => 0, 'tot' => $nu + 3600];
     if ((int)$f['aantal'] >= MAX_PIN_WIJZIGEN) fail('Je hebt te vaak geprobeerd je pincode te wijzigen. Probeer het over ' . minuten((int)$f['tot']) . ' opnieuw.', 429);
@@ -662,7 +668,13 @@ function widget_wie(): ?array {
     $st = $db->prepare('SELECT id, kid, laatst FROM widgets WHERE token_hash = ?');
     $st->execute([hash('sha256', $token)]);
     $w = $st->fetch();
-    if ($w && (int)$w['laatst'] < time() - 60) $db->prepare('UPDATE widgets SET laatst = ? WHERE id = ?')->execute([time(), $w['id']]);
+    $st->closeCursor();   // anders wacht de UPDATE hieronder niet op een ander verzoek (zie busy_timeout)
+    if ($w && (int)$w['laatst'] < time() - 60) {
+        // Alleen bijhouden wanneer de widget er was: lukt het niet, dan de volgende keer (10 dec: 500 hier).
+        try {
+            $db->prepare('UPDATE widgets SET laatst = ? WHERE id = ?')->execute([time(), $w['id']]);
+        } catch (PDOException $e) { /* volgende keer */ }
+    }
     return $w ?: null;
 }
 
@@ -936,7 +948,9 @@ switch ($actie) {
         slot_controleren(false);   // ook tijdens het totaalslot: dan wil je juist je pincode kunnen wijzigen
         $st = $db->prepare('SELECT pin_hash FROM gebruikers WHERE id = ?');
         $st->execute([$w['id']]);
-        if (!password_verify((string)($in['oud'] ?? ''), (string)$st->fetchColumn())) slot_fout();
+        $oudHash = (string)$st->fetchColumn();
+        $st->closeCursor();
+        if (!password_verify((string)($in['oud'] ?? ''), $oudHash)) slot_fout();
         slot_ok();
         $nieuw = (string)($in['nieuw'] ?? '');
         if (!preg_match('/^\d{4,8}$/', $nieuw)) fail('De nieuwe pincode moet uit 4 tot 8 cijfers bestaan.');
@@ -1109,7 +1123,9 @@ switch ($actie) {
             $naam = (string)($kids[$kid]['naam'] ?? $kid);
             $st = $db->prepare("SELECT COUNT(*) FROM berichten WHERE kid = ? AND van = 'kind' AND ts > ?");
             $st->execute([$kid, time() - 600]);
-            if ((int)$st->fetchColumn() >= 30) fail('Je hebt al heel veel berichtjes gestuurd. Wacht even.', 429);
+            $recent = (int)$st->fetchColumn();
+            $st->closeCursor();
+            if ($recent >= 30) fail('Je hebt al heel veel berichtjes gestuurd. Wacht even.', 429);
         } else {
             $kid = (string)($in['kid'] ?? '');
             if (!isset($kids[$kid])) fail('Onbekend kind.');
