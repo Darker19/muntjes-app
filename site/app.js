@@ -17,6 +17,7 @@ const IN_APP = /MuntjesApp\//.test(navigator.userAgent);
 const IC = {
   plate: 'M4 3v18M2 3v5a2 2 0 0 0 4 0V3M10 12a5 5 0 1 0 10 0a5 5 0 1 0-10 0',
   table: 'M3 9h18M5 9v11M19 9v11M3 13h18M9 5h6',
+  vaatwasser: 'M5 3h14v18H5zM5 8h14M8 5.5h.01M12 5.5h4M9 14.5a3 3 0 1 0 6 0a3 3 0 1 0-6 0',
   bed: 'M3 19V6M3 14h18v5M21 14v-1a3 3 0 0 0-3-3h-7v4M5.5 11.5a1.5 1.5 0 1 0 3 0a1.5 1.5 0 1 0-3 0',
   tooth: 'M7.5 3C5 3 4 5 4 7c0 3 1.5 4 2 7s1 7 2.5 7 1.5-5 3.5-5 2 5 3.5 5 2-4 2.5-7 2-4 2-7c0-2-1-4-3.5-4-1.5 0-2.5 1-4.5 1S9 3 7.5 3z',
   shirt: 'M8 3 3 6l2 4 2-1v12h10V9l2 1 2-4-5-3a4 4 0 0 1-8 0z',
@@ -60,11 +61,11 @@ const KLEUREN = [
   ['#7A4FD0', '#F1ECFB'], ['#0F7C74', '#E4F3F1'], ['#2457C5', '#E8EFFB'], ['#C2410C', '#FCEDE5'],
   ['#B0306A', '#FAE8F0'], ['#4D7C0F', '#EEF5E4'], ['#1D2733', '#ECEFF3']
 ];
-const ICOON_KEUZE = ['plate', 'table', 'kamer', 'bed', 'tooth', 'shirt', 'blocks', 'mand', 'bag', 'paw', 'broom', 'tablet', 'tv', 'game', 'book', 'moon', 'ice', 'music', 'star', 'duim'];
+const ICOON_KEUZE = ['plate', 'table', 'vaatwasser', 'kamer', 'bed', 'tooth', 'shirt', 'blocks', 'mand', 'bag', 'paw', 'broom', 'tablet', 'tv', 'game', 'book', 'moon', 'ice', 'music', 'star', 'duim'];
 // trash, gift en ball staan niet meer in de keuze (2026-10-31), maar blijven in IC voor kaarten die ze al hebben.
 // Omschrijving per symbool (bij aanwijzen en onder de keuze in Beheer).
 const ICOON_NAAM = {
-  plate: 'Tafel dekken', table: 'Tafel afruimen', kamer: 'Kamer opruimen', bed: 'Bed opmaken', tooth: 'Tanden poetsen',
+  plate: 'Tafel dekken', table: 'Tafel afruimen', vaatwasser: 'Vaatwasser', kamer: 'Kamer opruimen', bed: 'Bed opmaken', tooth: 'Tanden poetsen',
   shirt: 'Aankleden', blocks: 'Speelgoed opruimen', mand: 'Boodschappen', bag: 'Schooltas', paw: 'Huisdier voeren',
   broom: 'Vegen', trash: 'Afval weggooien', tablet: 'Tablet', tv: 'Tv kijken', game: 'Spelletje', book: 'Voorlezen',
   moon: 'Later naar bed', ice: 'Toetje', gift: 'Cadeautje', music: 'Muziek', ball: 'Buiten spelen', star: 'Ster', duim: 'Goed gedaan'
@@ -78,7 +79,7 @@ const SPEL_BEHEER = 'https://' + (DEMO ? 'spelletjes-preview' : 'spelletjes') + 
 const spelNaam = (url) => (SPELLEN.find(([u]) => u === url) || [url, 'Spelletje'])[1];
 
 // Getekende plaatjes voor de kind-app, per thema. Iconen zonder plaatje blijven een lijnicoon.
-const PLAATJES = { plate: 'tafel-dekken', table: 'tafel-afruimen', blocks: 'speelgoed-opruimen', mand: 'boodschappen', paw: 'huisdier-voeren', tooth: 'tanden-poetsen', tablet: 'tablet', game: 'spelletje', tv: 'tv', book: 'voorleesverhaal', moon: 'later-naar-bed', ice: 'toetje', kamer: 'kamer-opruimen', bed: 'bed-opmaken', shirt: 'aankleden', bag: 'schooltas', broom: 'bezem', music: 'muziek', duim: 'duim-omhoog', star: 'ster' };
+const PLAATJES = { plate: 'tafel-dekken', table: 'tafel-afruimen', vaatwasser: 'vaatwasser', blocks: 'speelgoed-opruimen', mand: 'boodschappen', paw: 'huisdier-voeren', tooth: 'tanden-poetsen', tablet: 'tablet', game: 'spelletje', tv: 'tv', book: 'voorleesverhaal', moon: 'later-naar-bed', ice: 'toetje', kamer: 'kamer-opruimen', bed: 'bed-opmaken', shirt: 'aankleden', bag: 'schooltas', broom: 'bezem', music: 'muziek', duim: 'duim-omhoog', star: 'ster' };
 const PLAATJE_MAP = { geen: 'neutral', eenhoorn: 'unicorn', dino: 'dinosaurus' };
 const plaatje = (d, thema, size, sw) => (PLAATJES[d] ? `<img class="ill" src="img/${PLAATJE_MAP[thema] || 'neutral'}/${PLAATJES[d]}.webp" width="${size}" height="${size}" alt="">` : icon(d, size, sw));
 
